@@ -14,7 +14,7 @@
 set -uo pipefail
 
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.stdout_per_line\n'
 exit_code=0
 
 function fail {
@@ -31,8 +31,10 @@ cp program-tests/maze/* "${maze_dir}"
 broken_dir="$(mktemp -d)"
 cp program-tests/does-not-compile/* "${broken_dir}"
 
-# Runs the built program, answers each call with the next argument (or "ok"
-# once they run out), and compares the calls, the output and the exit code.
+# Runs the built program in program_dir (the maze unless it is set), answers
+# each call with the next argument (or "ok" once they run out), and compares
+# the calls, the output and the exit code. The expected output is a pattern,
+# so "*" stands for any text.
 function check {
   local name="${1}" expected_calls="${2}" expected_output="${3}" expected_exit_code="${4}"
   shift 4
@@ -41,7 +43,7 @@ function check {
   mkfifo "${work_dir}/calls" "${work_dir}/replies"
 
   INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies" \
-    bin/run-program.sh "${maze_dir}" > "${work_dir}/output" 2>&1 &
+    bin/run-program.sh "${program_dir:-${maze_dir}}" > "${work_dir}/output" 2>&1 &
   local pid=$!
 
   exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
@@ -57,7 +59,7 @@ function check {
   actual_exit_code=$?
   output="$(cat "${work_dir}/output")"
 
-  if [[ "${calls}" == "${expected_calls}" && "${output}" == "${expected_output}" && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
+  if [[ "${calls}" == "${expected_calls}" && "${output}" == ${expected_output} && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
     echo "${name}: passed"
   else
     fail "${name}" \
@@ -77,11 +79,11 @@ else
 fi
 
 check "calls carry their lines and replies reach the program" \
-  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_left\t5\n' "finished" 3 \
+  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_left\t5\n@stdout_written\t9\tfinished\\n\n' "" 3 \
   'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_right\t7\n' "finished" 3 \
+  "${launched}"$'program_started\t0\nmove\t3\ncan_move\t4\nturn_right\t7\n@stdout_written\t9\tfinished\\n\n' "" 3 \
   'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
@@ -91,6 +93,12 @@ check "an error reply stops the program with exit code 1" \
 check "a done reply stops the program with exit code 0" \
   "${launched}"$'program_started\t0\nmove\t3\n' "" 0 \
   'ok' 'done'
+
+output_dir="$(mktemp -d)"
+cp program-tests/output/* "${output_dir}"
+bin/build-program.sh "${output_dir}" > /dev/null
+program_dir="${output_dir}" check "each print is sent with its line in place of the output" \
+  "${launched}"$'program_started\t0\n@stdout_written\t6\tfirst\\n\n@stdout_written\t4\tsaid hi\\n\nmove\t8\n@stdout_written\t9\tno line end\n@stdout_written\t10\ttab\\there 2\\n\n' "" 0
 
 name="a compile error names its line and fails the build"
 build_output="$(bin/build-program.sh "${broken_dir}" 2>&1)"
