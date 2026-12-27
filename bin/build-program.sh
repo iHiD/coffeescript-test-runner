@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+
+# Synopsis:
+# Compile a program to JavaScript, once, so that run-program.sh can run it many times.
+
+# Arguments:
+# $1: absolute path to the folder that holds main.coffee
+
+# Output:
+# Writes a .js file and its source map next to each .coffee file in the folder.
+# Exits with the compiler's exit code.
+
+# Example:
+# ./bin/build-program.sh /absolute/path/to/program/folder/
+
+if [ -z "$1" ]; then
+    echo "usage: ./bin/build-program.sh /absolute/path/to/program/folder/"
+    exit 1
+fi
+
+input_dir="${1%/}"
+runner_dir="$(dirname "$(dirname "$(realpath "$0")")")"
+
+cd "${input_dir}" || exit 1
+
+exec node "${runner_dir}/node_modules/coffeescript/bin/coffee" --compile --map .
