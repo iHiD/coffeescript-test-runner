@@ -70,10 +70,17 @@ export function encode(lines: Segment[][]): string {
 
 // The line of main.coffee, counted from 1, that a column of the JavaScript
 // came from. A column takes the place of the segment it is in, and a column
-// before the first segment of its line takes that segment's place.
+// before the first segment of its line takes that segment's place. A line
+// with no segments takes the place of the last segment before it.
 export function sourceLine(lines: Segment[][], line: number, column: number): number | null {
   const segments = (lines[line - 1] ?? []).filter((segment) => segment.length >= 4)
-  if (segments.length === 0) return null
+  if (segments.length === 0) {
+    for (let before = line - 2; before >= 0; before--) {
+      const earlier = lines[before].filter((segment) => segment.length >= 4)
+      if (earlier.length > 0) return earlier[earlier.length - 1][2] + 1
+    }
+    return null
+  }
   let found = segments[0]
   for (const segment of segments) {
     if (segment[0] > column) break
