@@ -54,7 +54,15 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Node's own, and the source maps make an error name its line in the `.coffee` file.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+Each print reaches the caller as `@stdout_written`, with the line of `main.coffee` that printed it and the text, in order with the world's calls.
+A print inside a function names the line in the function, and a print from another file names the line in `main.coffee` that led there.
+The text goes to the pipe in place of the program's output.
+
+`bin/run-program.sh` loads `stdout/stdout-per-line.mjs` with `node --import`, which puts its own write in place of `process.stdout.write`.
+The line comes from the stack's text, which the source maps turn into lines of `main.coffee`.
+A subprocess's output still goes to the program's output.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
