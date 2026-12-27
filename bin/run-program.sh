@@ -25,12 +25,14 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' >&9
 fi
 
 input_dir="${1%/}"
+errors="$(cd "$(dirname "$0")/.." && pwd)/errors/register.mjs"
 
 cd "${input_dir}" || exit 1
 
 # The source maps make an error's stack name the line of the .coffee file.
-exec node --enable-source-maps main.js
+# The errors file sends an error that stops the program to the caller.
+exec node --enable-source-maps --import "${errors}" main.js
