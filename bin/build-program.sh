@@ -19,7 +19,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
 
 input_dir="${1%/}"
@@ -27,4 +27,11 @@ runner_dir="$(dirname "$(dirname "$(realpath "$0")")")"
 
 cd "${input_dir}" || exit 1
 
-exec node "${runner_dir}/node_modules/coffeescript/bin/coffee" --compile --map .
+node "${runner_dir}/node_modules/coffeescript/bin/coffee" --compile --map .
+exit_code=$?
+
+# errors/compile-error.mjs sends the error to the caller as data.
+if (( exit_code != 0 )) && [ -n "${INTEROP_CALLS:-}" ]; then
+    node "${runner_dir}/errors/compile-error.mjs" "${input_dir}"
+fi
+exit "${exit_code}"
