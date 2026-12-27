@@ -31,8 +31,10 @@ cp program-tests/maze/* "${maze_dir}"
 broken_dir="$(mktemp -d)"
 cp program-tests/does-not-compile/* "${broken_dir}"
 
-# Runs the built program in program_dir (the maze unless it is set), answers each call with the next argument (or "ok"
-# once they run out), and compares the calls, the output and the exit code.
+# Runs the built program in program_dir (the maze unless it is set), answers
+# each call with the next argument (or "ok" once they run out), and compares
+# the calls, the output and the exit code. The expected output is a pattern,
+# so "*" stands for any text.
 function check {
   local name="${1}" expected_calls="${2}" expected_output="${3}" expected_exit_code="${4}"
   shift 4
@@ -57,7 +59,7 @@ function check {
   actual_exit_code=$?
   output="$(cat "${work_dir}/output")"
 
-  if [[ "${calls}" == "${expected_calls}" && "${output}" == "${expected_output}" && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
+  if [[ "${calls}" == "${expected_calls}" && "${output}" == ${expected_output} && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
     echo "${name}: passed"
   else
     fail "${name}" \
