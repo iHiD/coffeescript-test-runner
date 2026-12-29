@@ -54,7 +54,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Node's own, and the source maps make an error name its line in the `.coffee` file.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
 
 While the program runs, the runner sends each line of `main.coffee` before it runs, as `@line_started` and the line.
 Before the next line starts, the runner sends each variable the line changed, as `@variable_changed`, the line, the name and the value as JavaScript in the page shows it, cut to 100 characters.
@@ -68,6 +68,13 @@ The variables are the names in `main.coffee`, so the compiler's own variables, s
 It keeps the compiler's own `main.js` as `main.untraced.js`, which `bin/run-program.sh` runs when `INTEROP_CALLS` isn't set.
 `bin/run-program.sh` loads `trace/register.mjs` with `node --import`, which sends the lines on the calls pipe.
 As the image is built, `trace/compile.mjs` writes a `.mjs` copy of each `.mts` file in `trace/` with the types taken out, so Node doesn't strip them again for every run.
+
+If `main.coffee` doesn't compile, `bin/build-program.sh` sends `@error_raised` with the kind `syntax`, the line, the type `SyntaxError`, the compiler's message, and `file`, `start_column`, `end_line`, `end_column` and `raw`.
+`errors/compile-error.mjs` compiles `main.coffee` again with the compiler's own functions to find the place, and only when the build has failed.
+If the program stops with an error that nothing catches, the runner sends `@error_raised` with the kind `runtime`, the line, the error's class and its message, then one `@error_frame_added` for each place in `main.coffee` that was running, innermost first.
+`bin/run-program.sh` loads `errors/register.mjs` with `node --import`, which sees the error before Node prints it, and the source maps give the places in `main.coffee`.
+The function that the compiler wraps the program in isn't sent as a frame.
+The interop layer's stop with `process.exit` sends no error.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests

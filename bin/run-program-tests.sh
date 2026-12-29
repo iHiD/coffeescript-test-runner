@@ -14,7 +14,7 @@
 set -uo pipefail
 
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n'
 exit_code=0
 
 function fail {
@@ -142,6 +142,13 @@ else
   fail "${name}" "exit code: ${plain_exit_code}" "output: ${plain_output}"
 fi
 
+error_dir="$(mktemp -d)"
+cp program-tests/runtime-error/* "${error_dir}"
+bin/build-program.sh "${error_dir}" > /dev/null
+program_dir="${error_dir}" check "an error that nothing catches is sent with its place and its stack" \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t7\n@line_started\t4\n@variable_changed\t4\tn\t3\nmove\t4\n@line_started\t5\n@error_raised\truntime\t5\tTypeError\tCannot read properties of undefined (reading \'deeper\')\tfile\tmain.coffee\tstart_column\t10\traw\tTypeError: Cannot read properties of undefined (reading \'deeper\')\\n    at boom (main.coffee:5:10)\\n    at Object.<anonymous> (main.coffee:7:1)\\n    at Object.<anonymous> (main.coffee:1:1)\n@error_frame_added\t5\tmain.coffee\tboom\n@error_frame_added\t7\tmain.coffee\t\n' \
+  '/main.coffee:5*TypeError: Cannot read properties of undefined*' 1
+
 name="a compile error names its line and fails the build"
 build_output="$(bin/build-program.sh "${broken_dir}" 2>&1)"
 build_exit_code=$?
@@ -149,6 +156,16 @@ if [[ "${build_exit_code}" != 0 && "${build_output}" == *"main.coffee:3:"* ]]; t
   echo "${name}: passed"
 else
   fail "${name}" "exit code: ${build_exit_code}" "output: ${build_output}"
+fi
+
+name="a compile error is sent to the caller"
+sent="$(mktemp)"
+INTEROP_CALLS="${sent}" bin/build-program.sh "${broken_dir}" > /dev/null 2>&1
+expected="${launched}"$'@error_raised\tsyntax\t3\tSyntaxError\tunexpected then\tfile\tmain.coffee\tstart_column\t19\tend_line\t3\tend_column\t23\traw\tmain.coffee:3:19: error: unexpected then\\nif steps > 1 then then\\n                  ^^^^'
+if [[ "$(cat "${sent}")"$'\n' == "${expected}"$'\n' ]]; then
+  echo "${name}: passed"
+else
+  fail "${name}" "expected $(printf '%q' "${expected}"), got $(printf '%q' "$(cat "${sent}")")"
 fi
 
 exit ${exit_code}
