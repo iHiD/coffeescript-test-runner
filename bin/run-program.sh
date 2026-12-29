@@ -29,13 +29,15 @@ if [ -n "${INTEROP_CALLS:-}" ]; then
 fi
 
 input_dir="${1%/}"
-trace="$(cd "$(dirname "$0")/.." && pwd)/trace/register.mts"
+trace="$(cd "$(dirname "$0")/.." && pwd)/trace/register.mjs"
 
 cd "${input_dir}" || exit 1
 
 # The source maps make an error's stack name the line of the .coffee file.
-# The trace rewrites main.js as Node loads it, so that it reports each line of
-# main.coffee that it runs (see trace/register.mts). Node would print a warning
-# to the student that its type stripping, which runs the trace, is
-# experimental, so experimental warnings are turned off.
-exec node --enable-source-maps --disable-warning=ExperimentalWarning --import "${trace}" main.js
+# bin/build-program.sh has rewritten main.js so that it reports each line of
+# main.coffee that it runs, and trace/register.mjs sends those lines on the
+# calls pipe. With no calls pipe, the compiler's own main.js runs.
+if [ -z "${INTEROP_CALLS:-}" ] && [ -f main.untraced.js ]; then
+    exec node --enable-source-maps main.untraced.js
+fi
+exec node --enable-source-maps --import "${trace}" main.js

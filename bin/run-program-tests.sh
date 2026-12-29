@@ -78,27 +78,29 @@ else
   fail "${name}" "exit code: ${build_exit_code}" "output: ${build_output}"
 fi
 
+# The library sends program_started as main.js loads it, more than 10 frames
+# below main.coffee's, and a stack holds 10 frames, so that call has line 0.
 check "calls carry their lines and replies reach the program" \
-  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t5\nturn_left\t5\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t5\nturn_left\t5\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
   'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t7\nturn_right\t7\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t7\nturn_right\t7\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
   'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
-  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n' "" 1 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n' "" 1 \
   'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" \
-  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n' "" 0 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n' "" 0 \
   'ok' 'done'
 
 lines_dir="$(mktemp -d)"
 cp program-tests/lines/* "${lines_dir}"
 bin/build-program.sh "${lines_dir}" > /dev/null
 program_dir="${lines_dir}" check "each line that runs and each variable it changes are sent" \
-  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\n@line_started\t10\n@line_started\t4\n@variable_changed\t4\ttimes\t2\n@variable_changed\t4\tdone\t0\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t1\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t2\n@line_started\t5\n@line_started\t8\n@variable_changed\t10\twalked\t2\n@line_started\t11\n@variable_changed\t11\ti\t1\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t2\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t3\n@line_started\t13\ncan_move\t13\nturn_right\t13\n@line_started\t14\n' "walked 2" 0 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t10\n@line_started\t4\n@variable_changed\t4\ttimes\t2\n@variable_changed\t4\tdone\t0\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t1\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t2\n@line_started\t5\n@line_started\t8\n@variable_changed\t10\twalked\t2\n@line_started\t11\n@variable_changed\t11\ti\t1\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t2\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t3\n@line_started\t13\ncan_move\t13\nturn_right\t13\n@line_started\t14\n' "walked 2" 0 \
   'ok' 'ok' 'ok' 'ok' 'ok' 'ok\tfalse' 'ok'
 
 # The trace stops after 10,000 lines, and the program carries on.
@@ -125,6 +127,19 @@ if [[ "${started}" == 10000 && "${ending}" == $'@lines_stopped\t3 move\t5' ]]; t
   echo "${name}: passed"
 else
   fail "${name}" "expected 10000 lines, then the stop on line 3 and a move, got ${started} lines, then $(printf '%q' "${ending}")"
+fi
+
+# With no calls pipe, nothing reads the trace, so the compiler's own main.js runs.
+name="a program runs untraced with no calls pipe"
+plain_dir="$(mktemp -d)"
+printf 'x = 2\nconsole.log "x is #{x}"\n' > "${plain_dir}/main.coffee"
+bin/build-program.sh "${plain_dir}" > /dev/null
+plain_output="$(bin/run-program.sh "${plain_dir}" 2>&1)"
+plain_exit_code=$?
+if [[ "${plain_exit_code}" == 0 && "${plain_output}" == "x is 2" ]]; then
+  echo "${name}: passed"
+else
+  fail "${name}" "exit code: ${plain_exit_code}" "output: ${plain_output}"
 fi
 
 name="a compile error names its line and fails the build"

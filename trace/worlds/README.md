@@ -12,7 +12,7 @@ The copies differ from the originals in these ways, so that Node can run them wi
 - `tracer.mts` imports `Session` from `../pipe.mts`, which sends the events on the calls pipe.
 - `tracer.mts` declares its fields in the class body, because Node can't remove a constructor's parameter properties.
 - `instrument` takes options: whether to read the code as a script, a function that gives each statement's line (or none, for a statement that reports no line), and the only names that count as variables.
-  It also returns the text it inserted and where, so `../register.mts` can move the source map's columns.
+  It also returns the text it inserted and where, so `../rewrite.mts` can move the source map's columns.
 - A `for` loop whose start assigns to variables, as in CoffeeScript's `for (i = j = 1; ...)`, counts those variables as the loop's own, so a change to them belongs to the loop's line.
 
 Formatting is left as in the worlds repo, so that a diff against the originals shows only these changes.

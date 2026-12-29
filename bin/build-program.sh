@@ -8,6 +8,8 @@
 
 # Output:
 # Writes a .js file and its source map next to each .coffee file in the folder.
+# Then rewrites main.js so that it reports each line it runs, and keeps the
+# compiler's main.js as main.untraced.js (see trace/rewrite.mts).
 # Exits with the compiler's exit code.
 
 # Example:
@@ -27,4 +29,4 @@ runner_dir="$(dirname "$(dirname "$(realpath "$0")")")"
 
 cd "${input_dir}" || exit 1
 
-exec node "${runner_dir}/node_modules/coffeescript/bin/coffee" --compile --map .
+exec node --import "${runner_dir}/trace/rewrite.mjs" "${runner_dir}/node_modules/coffeescript/bin/coffee" --compile --map .

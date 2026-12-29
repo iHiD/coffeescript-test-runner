@@ -5,3 +5,12 @@ tests/**/ast.json
 tests/**/capture
 tests/**/TEST*.xml
 
+
+# trace/compile.mjs writes these as the image is built.
+trace/pipe.mjs
+trace/register.mjs
+trace/rewrite.mjs
+trace/source-map.mjs
+trace/worlds/inspect.mjs
+trace/worlds/instrument.mjs
+trace/worlds/tracer.mjs
