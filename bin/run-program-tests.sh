@@ -14,7 +14,7 @@
 set -uo pipefail
 
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\n'
 exit_code=0
 
 function fail {
@@ -81,11 +81,11 @@ fi
 # The library sends program_started as main.js loads it, more than 10 frames
 # below main.coffee's, and a stack holds 10 frames, so that call has line 0.
 check "calls carry their lines and replies reach the program" \
-  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t5\nturn_left\t5\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t5\nturn_left\t5\n@line_started\t9\n@stdout_written\t9\tfinished\\n\n@line_started\t10\n' "" 3 \
   'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t7\nturn_right\t7\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t7\nturn_right\t7\n@line_started\t9\n@stdout_written\t9\tfinished\\n\n@line_started\t10\n' "" 3 \
   'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
@@ -100,7 +100,7 @@ lines_dir="$(mktemp -d)"
 cp program-tests/lines/* "${lines_dir}"
 bin/build-program.sh "${lines_dir}" > /dev/null
 program_dir="${lines_dir}" check "each line that runs and each variable it changes are sent" \
-  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t10\n@line_started\t4\n@variable_changed\t4\ttimes\t2\n@variable_changed\t4\tdone\t0\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t1\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t2\n@line_started\t5\n@line_started\t8\n@variable_changed\t10\twalked\t2\n@line_started\t11\n@variable_changed\t11\ti\t1\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t2\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t3\n@line_started\t13\ncan_move\t13\nturn_right\t13\n@line_started\t14\n' "walked 2" 0 \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t10\n@line_started\t4\n@variable_changed\t4\ttimes\t2\n@variable_changed\t4\tdone\t0\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t1\n@line_started\t5\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\tdone\t2\n@line_started\t5\n@line_started\t8\n@variable_changed\t10\twalked\t2\n@line_started\t11\n@variable_changed\t11\ti\t1\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t2\n@line_started\t12\nturn_left\t12\n@line_started\t11\n@variable_changed\t11\ti\t3\n@line_started\t13\ncan_move\t13\nturn_right\t13\n@line_started\t14\n@stdout_written\t14\twalked 2\\n\n' "" 0 \
   'ok' 'ok' 'ok' 'ok' 'ok' 'ok\tfalse' 'ok'
 
 # The trace stops after 10,000 lines, and the program carries on.
@@ -129,6 +129,19 @@ else
   fail "${name}" "expected 10000 lines, then the stop on line 3 and a move, got ${started} lines, then $(printf '%q' "${ending}")"
 fi
 
+error_dir="$(mktemp -d)"
+cp program-tests/runtime-error/* "${error_dir}"
+bin/build-program.sh "${error_dir}" > /dev/null
+program_dir="${error_dir}" check "an error that nothing catches is sent with its place and its stack" \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t7\n@line_started\t4\n@variable_changed\t4\tn\t3\nmove\t4\n@line_started\t5\n@error_raised\truntime\t5\tTypeError\tCannot read properties of undefined (reading \'deeper\')\tfile\tmain.coffee\tstart_column\t10\traw\tTypeError: Cannot read properties of undefined (reading \'deeper\')\\n    at boom (main.coffee:5:10)\\n    at Object.<anonymous> (main.coffee:7:1)\\n    at Object.<anonymous> (main.coffee:1:1)\n@error_frame_added\t5\tmain.coffee\tboom\n@error_frame_added\t7\tmain.coffee\t\n' \
+  '/main.coffee:5*TypeError: Cannot read properties of undefined*' 1
+
+output_dir="$(mktemp -d)"
+cp program-tests/output/* "${output_dir}"
+bin/build-program.sh "${output_dir}" > /dev/null
+program_dir="${output_dir}" check "each print is sent with its line in place of the output" \
+  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t6\n@stdout_written\t6\tfirst\\n\n@line_started\t7\n@line_started\t4\n@variable_changed\t4\tword\t"hi"\n@stdout_written\t4\tsaid hi\\n\n@line_started\t8\nmove\t8\n@line_started\t9\n@stdout_written\t9\tno line end\n@line_started\t10\n@stdout_written\t10\ttab\\there 2\\n\n' "" 0
+
 # With no calls pipe, nothing reads the trace, so the compiler's own main.js runs.
 name="a program runs untraced with no calls pipe"
 plain_dir="$(mktemp -d)"
@@ -141,13 +154,6 @@ if [[ "${plain_exit_code}" == 0 && "${plain_output}" == "x is 2" ]]; then
 else
   fail "${name}" "exit code: ${plain_exit_code}" "output: ${plain_output}"
 fi
-
-error_dir="$(mktemp -d)"
-cp program-tests/runtime-error/* "${error_dir}"
-bin/build-program.sh "${error_dir}" > /dev/null
-program_dir="${error_dir}" check "an error that nothing catches is sent with its place and its stack" \
-  "${launched}"$'@line_started\t1\nprogram_started\t0\n@line_started\t3\n@line_started\t7\n@line_started\t4\n@variable_changed\t4\tn\t3\nmove\t4\n@line_started\t5\n@error_raised\truntime\t5\tTypeError\tCannot read properties of undefined (reading \'deeper\')\tfile\tmain.coffee\tstart_column\t10\traw\tTypeError: Cannot read properties of undefined (reading \'deeper\')\\n    at boom (main.coffee:5:10)\\n    at Object.<anonymous> (main.coffee:7:1)\\n    at Object.<anonymous> (main.coffee:1:1)\n@error_frame_added\t5\tmain.coffee\tboom\n@error_frame_added\t7\tmain.coffee\t\n' \
-  '/main.coffee:5*TypeError: Cannot read properties of undefined*' 1
 
 name="a compile error names its line and fails the build"
 build_output="$(bin/build-program.sh "${broken_dir}" 2>&1)"

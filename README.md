@@ -54,7 +54,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Node's own, and the source maps make an error name its line in the `.coffee` file.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 While the program runs, the runner sends each line of `main.coffee` before it runs, as `@line_started` and the line.
 Before the next line starts, the runner sends each variable the line changed, as `@variable_changed`, the line, the name and the value as JavaScript in the page shows it, cut to 100 characters.
@@ -75,6 +75,14 @@ If the program stops with an error that nothing catches, the runner sends `@erro
 `bin/run-program.sh` loads `errors/register.mjs` with `node --import`, which sees the error before Node prints it, and the source maps give the places in `main.coffee`.
 The function that the compiler wraps the program in isn't sent as a frame.
 The interop layer's stop with `process.exit` sends no error.
+
+Each print reaches the caller as `@stdout_written`, with the line of `main.coffee` that printed it and the text, in order with the world's calls.
+A print inside a function names the line in the function, and a print from another file names the line in `main.coffee` that led there.
+The text goes to the pipe in place of the program's output.
+
+`bin/run-program.sh` loads `stdout/stdout-per-line.mjs` with `node --import`, which puts its own write in place of `process.stdout.write`.
+The line comes from the stack's text, which the source maps turn into lines of `main.coffee`.
+A subprocess's output still goes to the program's output.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
