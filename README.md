@@ -54,7 +54,20 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are Node's own, and the source maps make an error name its line in the `.coffee` file.
 `bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `bin/run-tests-in-docker.sh` runs it after the golden tests.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+While the program runs, the runner sends each line of `main.coffee` before it runs, as `@line_started` and the line.
+Before the next line starts, the runner sends each variable the line changed, as `@variable_changed`, the line, the name and the value as JavaScript in the page shows it, cut to 100 characters.
+A function's parameters are sent on its first line, and the changes made by a function's last line are sent as it returns.
+After 10,000 lines the runner sends `@lines_stopped` and the line, and the program carries on without being traced.
+
+`bin/build-program.sh` loads `trace/rewrite.mts` into the compiler with `node --import`, and that file rewrites `main.js` once the compiler has made it.
+That file adds the page's JavaScript tracer, which `trace/worlds/README.md` describes, and finds each statement's line of `main.coffee` through `main.js.map`.
+It then moves the map's columns along by the code it added, so an error's stack still names the right place in `main.coffee`.
+The variables are the names in `main.coffee`, so the compiler's own variables, such as a loop's counter `j`, are left out.
+It keeps the compiler's own `main.js` as `main.untraced.js`, which `bin/run-program.sh` runs when `INTEROP_CALLS` isn't set.
+`bin/run-program.sh` loads `trace/register.mjs` with `node --import`, which sends the lines on the calls pipe.
+As the image is built, `trace/compile.mjs` writes a `.mjs` copy of each `.mts` file in `trace/` with the types taken out, so Node doesn't strip them again for every run.
 
 [test-runners]: https://github.com/exercism/docs/tree/main/building/tooling/test-runners
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests

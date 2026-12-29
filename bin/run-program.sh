@@ -25,12 +25,19 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
 input_dir="${1%/}"
+trace="$(cd "$(dirname "$0")/.." && pwd)/trace/register.mjs"
 
 cd "${input_dir}" || exit 1
 
 # The source maps make an error's stack name the line of the .coffee file.
-exec node --enable-source-maps main.js
+# bin/build-program.sh has rewritten main.js so that it reports each line of
+# main.coffee that it runs, and trace/register.mjs sends those lines on the
+# calls pipe. With no calls pipe, the compiler's own main.js runs.
+if [ -z "${INTEROP_CALLS:-}" ] && [ -f main.untraced.js ]; then
+    exec node --enable-source-maps main.untraced.js
+fi
+exec node --enable-source-maps --import "${trace}" main.js

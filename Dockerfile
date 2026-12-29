@@ -11,4 +11,5 @@ RUN npm install
 
 COPY . .
 RUN npx coffee --compile ./bin/results.coffee
+RUN node trace/compile.mjs
 ENTRYPOINT ["/opt/test-runner/bin/run.sh"]
